@@ -1,0 +1,198 @@
+classDiagram
+    direction TB
+
+    class NodeController {
+        +getNodesForUser(userId)
+        +getStatus(nodeId)
+        +getHistory(nodeId, parameterId, period)
+        +recordTelemetry(nodeId, request)
+        +correctData(nodeId, request)
+        +confirmRestoration(nodeId)
+    }
+    class OperationsController {
+        +getIncidents(nodeId)
+        +createOrCompleteInspection(request)
+        +manageRepairOrder(request)
+        +runOutageWorkflow(request)
+    }
+    class NodeRegistryController {
+        +listNodes(filters)
+        +createNode(configuration)
+        +updateNode(nodeId, configuration)
+    }
+
+    class NodeService {
+        +getNodesForUser(userId)
+        +getStatus(nodeId)
+        +getHistory(nodeId, parameterId, period)
+        +recordTelemetry(nodeId, value)
+        +correctData(nodeId, correction)
+        +confirmRestoration(nodeId)
+    }
+    class IncidentService {
+        +getActiveIncidents(nodeId)
+        +createInspectionTask(incidentId, type, assignee)
+        +completeInspectionTask(taskId, userId, result)
+        +createRepairOrder(faultId, teamId, userId)
+        +assignRepairTeam(orderId, teamId, userId)
+        +completeRepair(orderId, report)
+        +recordDecision(incidentId, decision)
+    }
+    class OutageService {
+        +createPlan(nodeId, incidentId, dispatcherId)
+        +getPendingTransfers(neighborNodeId)
+        +respond(planId, neighbor, operator, capacity)
+        +approve(planId, dispatcher, type)
+        +confirmExecution(planId, operator)
+    }
+    class NodeRegistryService {
+        +getNodes(type, status)
+        +saveNodeConfiguration(configuration)
+    }
+
+    class NodeStorage {
+        +getNodeStatus(nodeId)
+        +recordTelemetry(nodeId, parameterId, value, time)
+        +correctNodeData(...)
+        +confirmNodeRestoration(nodeId)
+    }
+    class OperationsStorage {
+        +readIncidentsAndTasks(...)
+        +manageInspectionsAndRepairs(...)
+        +callOutagePlanRoutines(...)
+    }
+    class NodeRegistryStorage {
+        +getNodeRegistry(filters)
+        +saveNodeConfiguration(...)
+    }
+    class PostgreSQL {
+        <<database routines and tables>>
+        +get_node_status()
+        +record_telemetry()
+        +correct_node_data()
+        +create_inspection_task()
+        +complete_repair_order()
+        +create_outage_plan()
+        +approve_outage_plan()
+        +confirm_outage_execution()
+        +save_node_configuration()
+    }
+
+    class NodeStatusRow {
+        <<DTO>>
+        +nodeName
+        +status
+        +parameterValue
+        +withinSetpoint
+        +activeIncidents
+    }
+    class IncidentRow {
+        <<DTO>>
+        +incidentId
+        +nodeId
+        +type
+        +status
+    }
+    class OutageTransferRow {
+        <<DTO>>
+        +planId
+        +sourceLoadMw
+        +maxTransferMw
+    }
+    class NodeRegistryRow {
+        <<DTO>>
+        +nodeId
+        +name
+        +type
+        +status
+    }
+
+    class Node {
+        <<database table>>
+        +nodeId
+        +name
+        +type
+        +status
+    }
+    class Measurement {
+        <<database table>>
+        +measurementId
+        +measuredAt
+        +value
+        +source
+    }
+    class Setpoint {
+        <<database table>>
+        +lowerBound
+        +upperBound
+        +tolerance
+    }
+    class Incident {
+        <<database table>>
+        +incidentId
+        +type
+        +status
+    }
+    class InspectionTask {
+        <<database table>>
+        +taskId
+        +taskType
+        +status
+    }
+    class RepairOrder {
+        <<database table>>
+        +repairOrderId
+        +status
+        +workReport
+    }
+    class RepairTeam {
+        <<database table>>
+        +teamId
+        +name
+        +status
+    }
+    class TransmissionLine {
+        <<database table>>
+        +lineId
+        +capacityMw
+        +status
+    }
+    class OutagePlan {
+        <<database table>>
+        +planId
+        +sourceLoadMw
+        +status
+    }
+    class OutagePlanResponse {
+        <<database table>>
+        +responseStatus
+        +maxTransferMw
+        +offeredMw
+    }
+
+    NodeController --> NodeService
+    OperationsController --> IncidentService
+    OperationsController --> OutageService
+    NodeRegistryController --> NodeRegistryService
+    NodeService --> NodeStorage
+    IncidentService --> OperationsStorage
+    OutageService --> OperationsStorage
+    NodeRegistryService --> NodeRegistryStorage
+    NodeStorage --> PostgreSQL : invokes stored routines
+    OperationsStorage --> PostgreSQL : invokes stored routines
+    NodeRegistryStorage --> PostgreSQL : invokes stored routines
+
+    NodeService ..> NodeStatusRow : returns
+    IncidentService ..> IncidentRow : returns
+    OutageService ..> OutageTransferRow : returns
+    NodeRegistryService ..> NodeRegistryRow : returns
+
+    Node "1" --> "many" Measurement
+    Node "1" --> "many" Setpoint
+    Node "1" --> "many" Incident
+    Node "1" --> "many" TransmissionLine
+    Incident "1" --> "many" InspectionTask
+    Incident "1" --> "many" RepairOrder
+    RepairTeam "1" --> "many" RepairOrder
+    Node "1" --> "many" OutagePlan
+    OutagePlan "1" --> "many" OutagePlanResponse
